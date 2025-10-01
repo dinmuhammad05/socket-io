@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="uz">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Gruppa Chat</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+        }
+
+        #chat-box {
+            width: 400px;
+            height: 400px;
+            border: 1px solid #ccc;
+            margin: 20px auto;
+            padding: 10px;
+            background: #fff;
+            overflow-y: auto;
+            border-radius: 10px;
+        }
+
+        #msg-input,
+        #room-input,
+        #user-input {
+            width: 300px;
+            padding: 8px;
+            margin: 5px;
+        }
+
+        button {
+            padding: 8px 12px;
+            margin: 5px;
+            cursor: pointer;
+        }
+
+        .system {
+            color: gray;
+            font-style: italic;
+        }
+
+        .message {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+
+<body>
+    <h2 style="text-align:center">💬 Gruppa Chat</h2>
+
+    <div style="text-align:center">
+        <input id="user-input" placeholder="Ismingiz" />
+        <input id="room-input" placeholder="Gruppa nomi (masalan: friends)" />
+        <button onclick="joinRoom()">Qo'shilish</button>
+        <button onclick="leaveRoom()">Chiqish</button>
+    </div>
+
+    <div id="chat-box"></div>
+
+    <div style="text-align:center; margin-top:10px;">
+        <input id="msg-input" placeholder="Xabar yozing..." />
+        <button onclick="sendMsg()">Yuborish</button>
+    </div>
+
+    <script>
+        const socket = io("http://192.168.10.6:3000"); // kompyutering Wi-Fi IP manzili
+        let currentRoom = null;
+        let username = null;
+
+        function addMessage(msg, type = "message") {
+            const box = document.getElementById("chat-box");
+            const div = document.createElement("div");
+            div.className = type;
+            div.innerText = msg.user ? `${msg.user}: ${msg.text}` : msg;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        socket.on("message", (msg) => addMessage(msg));
+        socket.on("oldMessages", (messages) => {
+            messages.forEach((msg) => addMessage(msg));
+        });
+
+        function joinRoom() {
+            const room = document.getElementById("room-input").value;
+            username = document.getElementById("user-input").value;
+            if (!room || !username) return alert("Ism va gruppani yozing!");
+            currentRoom = room;
+            socket.emit("joinRoom", { room, user: username });
+            addMessage({ user: "system", text: `Siz "${room}" guruhiga qo'shildingiz ✅` }, "system");
+        }
+
+        function leaveRoom() {
+            if (!currentRoom) return;
+            socket.emit("leaveRoom", { room: currentRoom, user: username });
+            addMessage({ user: "system", text: `Siz "${currentRoom}" guruhidan chiqdingiz ❌` }, "system");
+            currentRoom = null;
+        }
+
+        function sendMsg() {
+            const text = document.getElementById("msg-input").value;
+            if (!text || !currentRoom) return;
+            socket.emit("chatMessage", { room: currentRoom, user: username, text });
+            document.getElementById("msg-input").value = "";
+        }
+    </script>
+</body>
+
+</html>
